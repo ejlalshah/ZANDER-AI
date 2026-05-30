@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ZANDER</title>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+/* ─── Reset & Base ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --red:        #CC0000;
+  --red-dim:    #880000;
+  --red-ghost:  #1A0000;
+  --red-border: #2E0000;
+  --bg:         #030303;
+  --panel:      rgba(8,0,0,0.72);
+  --panel-s:    #0B0000;
+  --panel-b:    #0F0000;
+  --text:       #DCDCDC;
+  --text-mid:   #777777;
+  --text-dim:   #333333;
+  --mono:       'Courier New', Courier, monospace;
+  --ui:         -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  --radius:     10px;
+  --sidebar-w:  220px;
+}
+
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui);
+}
+
+/* ─── Background ────────────────────────────────────────────────────────────── */
+#bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+}
+.orb {
+  position: absolute; border-radius: 50%;
+  filter: blur(100px); opacity: 0.9;
+}
+.o1 { width:600px;height:600px;background:rgba(140,0,0,.11);top:-200px;left:-200px;animation:oa 24s ease-in-out infinite; }
+.o2 { width:500px;height:500px;background:rgba(90,0,0,.08);bottom:-180px;right:-180px;animation:ob 30s ease-in-out infinite; }
+.o3 { width:340px;height:340px;background:rgba(60,0,0,.06);top:38%;left:35%;animation:oc 19s ease-in-out infinite; }
+@keyframes oa{0%,100%{transform:translate(0,0)}33%{transform:translate(80px,50px)}66%{transform:translate(-40px,75px)}}
+@keyframes ob{0%,100%{transform:translate(0,0)}33%{transform:translate(-60px,-40px)}66%{transform:translate(50px,-70px)}}
+@keyframes oc{0%,100%{transform:translate(0,0)}50%{transform:translate(60px,-50px)}}
+.bgrid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(100,0,0,.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(100,0,0,.022) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* ─── Layout ────────────────────────────────────────────────────────────────── */
+#shell {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column;
+  height: 100vh;
+}
+
+/* ─── Topbar ────────────────────────────────────────────────────────────────── */
+#topbar {
+  flex-shrink: 0;
+  height: 66px;
+  background: rgba(6,0,0,.82);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--red-border);
+  display: flex; align-items: center;
+  padding: 0 24px; gap: 18px;
+}
+#logo {
+  font-family: var(--mono);
+  font-size: 22px; font-weight: 700;
+  letter-spacing: 9px; color: var(--red);
+}
+#logo-sub {
+  font-family: var(--mono);
+  font-size: 7px; letter-spacing: 2px; color: #555555;
+  margin-top: 3px;
+}
+#topbar-r { margin-left: auto; display: flex; align-items: center; gap: 22px; }
+
+#clk-time {
+  font-family: var(--mono);
+  font-size: 22px; font-weight: 700;
+  letter-spacing: 4px; color: #E0E0E0;
+}
+#clk-date {
+  font-family: var(--mono);
+  font-size: 9px; letter-spacing: 1px; color: #888888;
+  margin-top: 3px; text-align: right;
+}
+.sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.sdot.pulse { animation: spulse 2.4s ease-in-out infinite; }
+@keyframes spulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+#online-lbl {
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 2px; color: #AA4444;
+}
+
+/* ─── Body row (sidebar + content) ─────────────────────────────────────────── */
+#body { display: flex; flex: 1; overflow: hidden; }
+
+/* ─── Sidebar ───────────────────────────────────────────────────────────────── */
+#sidebar {
+  width: var(--sidebar-w); flex-shrink: 0;
+  background: rgba(5,0,0,.85);
+  backdrop-filter: blur(18px);
+  border-right: 1px solid var(--red-border);
+  padding: 18px 0;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 20px;
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 2px; color: #888888;
+  cursor: pointer; border-left: 2px solid transparent;
+  transition: all .18s ease; user-select: none;
+}
+.nav-item:hover { color: #BBBBBB; background: rgba(60,0,0,.08); }
+.nav-item.active {
+  color: var(--red);
+  background: rgba(120,0,0,.12);
+  border-left-color: var(--red);
+}
+.nav-icon { font-size: 13px; width: 18px; text-align: center; }
+.nav-badge {
+  margin-left: auto;
+  background: rgba(130,0,0,.25);
+  color: var(--red-dim);
+  font-size: 8px; font-family: var(--mono);
+  padding: 2px 7px; border-radius: 3px;
+  border: 1px solid rgba(130,0,0,.3);
+}
+.nav-sep { height: 1px; background: var(--red-border); margin: 10px 18px; }
+
+/* ─── Content area ──────────────────────────────────────────────────────────── */
+#content { flex: 1; overflow-y: auto; padding: 18px; }
+#content::-webkit-scrollbar { width: 4px; }
+#content::-webkit-scrollbar-track { background: transparent; }
+#content::-webkit-scrollbar-thumb { background: #280000; border-radius: 2px; }
+#content::-webkit-scrollbar-thumb:hover { background: var(--red); }
+
+/* ─── Panels ────────────────────────────────────────────────────────────────── */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ─── Glass card ────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--panel);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgba(150,0,0,.14);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.card-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(100,0,0,.12);
+}
+.card-ttl {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 3px; color: var(--red);
+}
+.card-badge {
+  background: rgba(130,0,0,.2); color: #DD4444;
+  font-family: var(--mono); font-size: 8px;
+  padding: 2px 8px; border-radius: 3px;
+  border: 1px solid rgba(130,0,0,.25);
+}
+.refresh-btn {
+  background: transparent; color: #888888;
+  border: 1px solid #1A1A1A; border-radius: 4px;
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 1px; padding: 4px 10px;
+  cursor: pointer; transition: all .15s;
+}
+.refresh-btn:hover { color: var(--red-dim); border-color: #3A0000; }
+
+/* ─── HOME PANEL ────────────────────────────────────────────────────────────── */
+#home-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 20px;
+  align-items: center;
+  padding: 28px 32px;
+  margin-bottom: 14px;
+}
+#hero-time {
+  font-family: var(--mono);
+  font-size: 62px; font-weight: 700;
+  letter-spacing: 6px; color: #E4E4E4;
+  line-height: 1;
+}
+#hero-greeting {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 2px; color: #888888;
+  margin-top: 10px;
+}
+.hero-status { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.hs-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: spulse 2s ease-in-out infinite; }
+.hs-txt { font-family: var(--mono); font-size: 8px; letter-spacing: 2px; color: var(--red); }
+
+.stats-grid {
+  display: grid; grid-template-columns: repeat(2,1fr); gap: 8px;
+  min-width: 240px;
+}
+.stat-card {
+  background: rgba(10,0,0,.6);
+  border: 1px solid rgba(100,0,0,.18);
+  border-radius: 8px; padding: 14px 16px; text-align: center;
+}
+.stat-v {
+  font-family: var(--mono); font-size: 28px;
+  font-weight: 700; color: var(--red);
+}
+.stat-l {
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 2px; color: #777777;
+  margin-top: 4px;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 12px;
+}
+.prev-card {
+  cursor: pointer; transition: border-color .2s, transform .15s;
+}
+.prev-card:hover {
+  border-color: rgba(180,0,0,.28);
+  transform: translateY(-1px);
+}
+.prev-item {
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255,255,255,.025);
+}
+.prev-item:last-child { border-bottom: none; }
+.prev-title { font-size: 12px; color: #C4C4C4; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.prev-meta { font-family: var(--mono); font-size: 9px; color: #777777; margin-top: 3px; }
+.prev-body { padding: 14px 16px; }
+
+/* ─── CHAT PANEL ────────────────────────────────────────────────────────────── */
+#chat-wrap {
+  display: flex; flex-direction: column;
+  height: calc(100vh - 66px - 36px);
+  max-height: 900px;
+}
+#chat-messages {
+  flex: 1; overflow-y: auto;
+  padding: 16px 0; display: flex; flex-direction: column; gap: 10px;
+}
+#chat-messages::-webkit-scrollbar { width: 3px; }
+#chat-messages::-webkit-scrollbar-thumb { background: #280000; border-radius: 2px; }
+
+.bubble {
+  max-width: 72%; padding: 10px 14px; border-radius: 4px;
+  font-size: 14px; line-height: 1.6;
+}
+.bubble.zander {
+  background: #0B0000;
+  border: 1px solid #2A2A2A;
+  border-left: 2px solid var(--red);
+  color: var(--text);
+  align-self: flex-start;
+}
+.bubble.user {
+  background: var(--red-ghost);
+  border: 1px solid #3A0000;
+  color: var(--text);
+  align-self: flex-end;
+}
+.bubble-sender {
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 2px; margin-bottom: 5px;
+}
+.bubble.zander .bubble-sender { color: #888888; }
+.bubble.user   .bubble-sender { color: var(--red); }
+
+.typing-indicator {
+  display: flex; gap: 5px; align-items: center;
+  padding: 4px 0;
+}
+.typing-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--red-dim); opacity: .5;
+}
+.typing-dot:nth-child(1) { animation: td .9s ease-in-out infinite 0s; }
+.typing-dot:nth-child(2) { animation: td .9s ease-in-out infinite .2s; }
+.typing-dot:nth-child(3) { animation: td .9s ease-in-out infinite .4s; }
+@keyframes td { 0%,80%,100%{transform:scale(1);opacity:.5} 40%{transform:scale(1.5);opacity:1} }
+
+#chat-input-bar {
+  display: flex; gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--red-border);
+  background: rgba(6,0,0,.6);
+}
+#chat-input {
+  flex: 1; background: #120000;
+  border: 1px solid #4A0000;
+  border-radius: 4px; color: var(--text);
+  font-family: var(--mono); font-size: 13px;
+  padding: 12px 14px; outline: none;
+}
+#chat-input:focus { border-color: #770000; }
+#chat-input::placeholder { color: #444444; }
+#chat-send {
+  background: #990000; color: #EEE;
+  border: none; border-radius: 4px;
+  font-family: var(--mono); font-size: 10px;
+  font-weight: 700; letter-spacing: 1px;
+  padding: 0 22px; cursor: pointer;
+  transition: background .15s;
+}
+#chat-send:hover { background: var(--red); }
+#chat-send:disabled { background: #200000; color: #330000; cursor: default; }
+#clear-chat {
+  background: transparent; color: #888888;
+  border: 1px solid #1A1A1A; border-radius: 4px;
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 1px; padding: 0 12px;
+  cursor: pointer; transition: all .15s;
+}
+#clear-chat:hover { color: var(--red-dim); border-color: #2E0000; }
+
+/* ─── WAVEFORM (chat panel) ─────────────────────────────────────────────────── */
+#waveform-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 16px;
+  background: rgba(4,0,0,.7);
+  border-bottom: 1px solid var(--red-border);
+}
+#wave-lbl { font-family: var(--mono); font-size: 7px; letter-spacing: 2px; color: #770000; width: 80px; }
+#wave-canvas { flex: 1; height: 44px; display: block; }
+#wave-status { font-family: var(--mono); font-size: 7px; letter-spacing: 2px; color: #770000; width: 54px; text-align: right; }
+
+/* ─── NEWS PANEL ────────────────────────────────────────────────────────────── */
+.news-filter {
+  display: flex; gap: 6px; margin-bottom: 14px;
+}
+.nf-btn {
+  background: transparent;
+  border: 1px solid #1E1E1E;
+  color: #888888; border-radius: 4px;
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 2px; padding: 6px 12px;
+  cursor: pointer; transition: all .15s;
+}
+.nf-btn:hover { color: #BBBBBB; border-color: #330000; }
+.nf-btn.on { color: var(--red); background: rgba(130,0,0,.12); border-color: rgba(150,0,0,.25); }
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 12px;
+}
+.news-card {
+  padding: 18px; cursor: pointer;
+  transition: border-color .2s, transform .15s;
+}
+.news-card:hover { border-color: rgba(180,0,0,.3); transform: translateY(-1px); }
+.nc-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.nc-src { font-family: var(--mono); font-size: 8px; letter-spacing: 2px; color: var(--red); }
+.nc-cat { font-family: var(--mono); font-size: 8px; padding: 2px 7px; border-radius: 3px;
+  background: rgba(100,0,0,.14); color: #CC4444;
+  border: 1px solid rgba(100,0,0,.2); letter-spacing: 1px; }
+.nc-title { font-size: 13px; font-weight: 600; color: #D4D4D4; line-height: 1.45; margin-bottom: 8px; }
+.nc-summary { font-size: 11px; color: #AAAAAA; line-height: 1.5; }
+.nc-time { font-family: var(--mono); font-size: 9px; color: #777777; margin-top: 10px; }
+
+/* ─── EMAIL PANEL ───────────────────────────────────────────────────────────── */
+.email-list { display: flex; flex-direction: column; gap: 6px; }
+.email-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; cursor: pointer;
+  transition: border-color .18s; position: relative;
+}
+.email-item:hover { border-color: rgba(180,0,0,.28); }
+.email-item.unread::before {
+  content: '';
+  position: absolute; left: 0; top: 50%;
+  transform: translateY(-50%);
+  width: 3px; height: 55%;
+  background: var(--red);
+  border-radius: 0 2px 2px 0;
+}
+.avatar {
+  width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+  background: rgba(90,0,0,.25); border: 1px solid rgba(130,0,0,.22);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--red);
+}
+.email-body { flex: 1; min-width: 0; }
+.email-from { font-size: 13px; color: #D0D0D0; font-weight: 600; }
+.email-subject { font-size: 12px; color: #AAAAAA; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.email-preview { font-size: 11px; color: #777777; margin-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.email-meta { text-align: right; flex-shrink: 0; }
+.email-time { font-family: var(--mono); font-size: 9px; color: #888888; }
+.unread-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); margin: 7px auto 0; }
+
+/* ─── WHATSAPP PANEL ────────────────────────────────────────────────────────── */
+#wa-launch {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  min-height: 420px; gap: 20px; text-align: center;
+}
+.wa-icon { font-size: 52px; opacity: .7; }
+.wa-title { font-family: var(--mono); font-size: 16px; letter-spacing: 4px; color: var(--red); }
+.wa-desc { font-size: 13px; color: #AAAAAA; max-width: 440px; line-height: 1.7; }
+.wa-btn {
+  background: var(--red-dim); color: #EEE;
+  border: 1px solid rgba(180,0,0,.4); border-radius: 6px;
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+  letter-spacing: 2px; padding: 14px 32px;
+  cursor: pointer; transition: background .15s;
+}
+.wa-btn:hover { background: var(--red); }
+.wa-note {
+  font-family: var(--mono); font-size: 9px;
+  letter-spacing: 1px; color: #666666;
+}
+
+/* ─── CONFLICT PANEL ────────────────────────────────────────────────────────── */
+#conflict-wrap { position: relative; }
+.conflict-toolbar {
+  display: flex; gap: 8px; margin-bottom: 12px; align-items: center;
+}
+.map-src-btn {
+  background: transparent; border: 1px solid #1E1E1E;
+  color: #888888; border-radius: 4px;
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 2px; padding: 7px 14px;
+  cursor: pointer; transition: all .15s;
+}
+.map-src-btn:hover { color: #BBBBBB; border-color: #330000; }
+.map-src-btn.on { color: var(--red); background: rgba(130,0,0,.12); border-color: rgba(150,0,0,.25); }
+#map-frame {
+  width: 100%; height: calc(100vh - 66px - 140px);
+  min-height: 480px; border: none;
+  border-radius: var(--radius);
+  border: 1px solid var(--red-border);
+}
+
+/* ─── ABOUT PANEL ───────────────────────────────────────────────────────────── */
+.about-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 14px;
+}
+.about-hero {
+  grid-column: 1 / -1;
+  padding: 36px; text-align: center;
+}
+.about-zn {
+  font-family: var(--mono); font-size: 46px;
+  font-weight: 700; letter-spacing: 14px; color: var(--red);
+}
+.about-fn {
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 2px; color: #555555; margin-top: 12px;
+}
+.about-tag {
+  font-size: 13px; color: #888888; margin-top: 16px;
+  font-style: italic; letter-spacing: 1px;
+}
+.spec-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.028);
+}
+.spec-row:last-child { border-bottom: none; }
+.spec-k { font-family: var(--mono); font-size: 9px; letter-spacing: 1px; color: #888888; }
+.spec-v { font-family: var(--mono); font-size: 10px; color: var(--red); }
+.caps-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.cap-item {
+  background: rgba(100,0,0,.09); border: 1px solid rgba(100,0,0,.16);
+  border-radius: 6px; padding: 9px 12px;
+  font-family: var(--mono); font-size: 10px; color: #AAAAAA; text-align: center;
+}
+
+/* ─── Status bar ────────────────────────────────────────────────────────────── */
+#statusbar {
+  flex-shrink: 0; height: 26px;
+  background: rgba(3,0,0,.9);
+  border-top: 1px solid #130000;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 8px;
+  letter-spacing: 3px; color: #990000;
+}
+
+/* ─── Loading overlay ───────────────────────────────────────────────────────── */
+.loading-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 60px; gap: 16px;
+}
+.loading-ring {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 2px solid #1A0000;
+  border-top-color: var(--red);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-txt { font-family: var(--mono); font-size: 9px; letter-spacing: 3px; color: #770000; }
+
+.error-state {
+  padding: 30px 20px;
+  background: rgba(20,0,0,.4);
+  border: 1px solid rgba(100,0,0,.2);
+  border-radius: 8px; margin: 10px 0;
+}
+.error-ttl { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--red); margin-bottom: 10px; }
+.error-msg { font-size: 13px; color: #AAAAAA; line-height: 1.7; white-space: pre-line; }
+</style>
+</head>
+<body>
+
+<!-- Background -->
+<div id="bg">
+  <div class="orb o1"></div>
+  <div class="orb o2"></div>
+  <div class="orb o3"></div>
+  <div class="bgrid"></div>
+</div>
+
+<div id="shell">
+
+  <!-- ── Topbar ─────────────────────────────────────────────────────────── -->
+  <div id="topbar">
+    <div>
+      <div id="logo">Z A N D E R</div>
+      <div id="logo-sub">ZERO · AUTONOMOUS · NEURAL · DEFENSE · ENCRYPTION · RESOURCE</div>
+    </div>
+    <div id="topbar-r">
+      <div>
+        <div id="clk-time">--:--:--</div>
+        <div id="clk-date">LOADING</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="sdot pulse" id="status-dot"></div>
+        <span id="online-lbl">ONLINE</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Body ──────────────────────────────────────────────────────────── -->
+  <div id="body">
+
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div class="nav-item active" data-panel="home" onclick="nav('home',this)">
+        <span class="nav-icon">⌂</span> HOME
+      </div>
+      <div class="nav-item" data-panel="chat" onclick="nav('chat',this)">
+        <span class="nav-icon">◈</span> ZANDER CHAT
+      </div>
+      <div class="nav-sep"></div>
+      <div class="nav-item" data-panel="news" onclick="nav('news',this)">
+        <span class="nav-icon">◉</span> OSINT NEWS
+        <span class="nav-badge" id="news-badge">–</span>
+      </div>
+      <div class="nav-item" data-panel="emails" onclick="nav('emails',this)">
+        <span class="nav-icon">✉</span> EMAILS
+        <span class="nav-badge" id="email-badge">–</span>
+      </div>
+      <div class="nav-item" data-panel="whatsapp" onclick="nav('whatsapp',this)">
+        <span class="nav-icon">◎</span> WHATSAPP
+      </div>
+      <div class="nav-sep"></div>
+      <div class="nav-item" data-panel="conflict" onclick="nav('conflict',this)">
+        <span class="nav-icon">⊛</span> CONFLICT MAP
+      </div>
+      <div class="nav-sep"></div>
+      <div class="nav-item" data-panel="about" onclick="nav('about',this)">
+        <span class="nav-icon">◇</span> ABOUT
+      </div>
+    </div>
+
+    <!-- ── Content ─────────────────────────────────────────────────────── -->
+    <div id="content">
+
+      <!-- ══ HOME ══════════════════════════════════════════════════════ -->
+      <div id="panel-home" class="panel active">
+
+        <!-- Hero -->
+        <div class="card" style="margin-bottom:14px">
+          <div id="home-hero">
+            <div>
+              <div id="hero-time">--:--:--</div>
+              <div id="hero-greeting">GOOD MORNING, EJLAL</div>
+              <div class="hero-status">
+                <div class="hs-dot"></div>
+                <span class="hs-txt">ALL SYSTEMS OPERATIONAL</span>
+              </div>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-card"><div class="stat-v" id="stat-emails">–</div><div class="stat-l">UNREAD</div></div>
+              <div class="stat-card"><div class="stat-v" id="stat-news">–</div><div class="stat-l">NEWS</div></div>
+              <div class="stat-card"><div class="stat-v" id="stat-chats">0</div><div class="stat-l">QUERIES</div></div>
+              <div class="stat-card"><div class="stat-v" id="stat-uptime">–</div><div class="stat-l">UPTIME</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Preview cards -->
+        <div class="home-grid">
+          <div class="card prev-card" onclick="nav('news',document.querySelector('[data-panel=news]'))">
+            <div class="card-hdr">
+              <span class="card-ttl">OSINT FEED</span>
+              <span class="card-badge" id="home-news-badge">LOADING</span>
+            </div>
+            <div class="prev-body" id="home-news-prev">
+              <div class="loading-state" style="padding:30px">
+                <div class="loading-ring"></div>
+                <div class="loading-txt">FETCHING FEEDS</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card prev-card" onclick="nav('emails',document.querySelector('[data-panel=emails]'))">
+            <div class="card-hdr">
+              <span class="card-ttl">INBOX</span>
+              <span class="card-badge" id="home-email-badge">LOADING</span>
+            </div>
+            <div class="prev-body" id="home-email-prev">
+              <div class="loading-state" style="padding:30px">
+                <div class="loading-ring"></div>
+                <div class="loading-txt">CONNECTING</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card prev-card" onclick="nav('whatsapp',document.querySelector('[data-panel=whatsapp]'))">
+            <div class="card-hdr">
+              <span class="card-ttl">WHATSAPP</span>
+              <span class="card-badge">LIVE</span>
+            </div>
+            <div class="prev-body">
+              <div class="prev-item"><div class="prev-title">Click to open WhatsApp Web</div><div class="prev-meta">SECURE · PERSISTENT SESSION</div></div>
+              <div class="prev-item"><div class="prev-title">QR scan required on first launch</div><div class="prev-meta">PROFILE SAVED AFTER THAT</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ CHAT ═══════════════════════════════════════════════════════ -->
+      <div id="panel-chat" class="panel">
+        <div class="card chat-wrap" id="chat-wrap">
+
+          <!-- Waveform row -->
+          <div id="waveform-row">
+            <span id="wave-lbl">VOICE FEED</span>
+            <canvas id="wave-canvas"></canvas>
+            <span id="wave-status">IDLE</span>
+          </div>
+
+          <!-- Messages -->
+          <div id="chat-messages"></div>
+
+          <!-- Input -->
+          <div id="chat-input-bar">
+            <input id="chat-input" placeholder="Ask ZANDER anything..." />
+            <button id="clear-chat" onclick="clearChat()">CLEAR</button>
+            <button id="chat-send" onclick="sendChat()">TRANSMIT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ NEWS ═══════════════════════════════════════════════════════ -->
+      <div id="panel-news" class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <div class="news-filter">
+            <button class="nf-btn on" onclick="filterNews('ALL',this)">ALL</button>
+            <button class="nf-btn" onclick="filterNews('SECURITY',this)">SECURITY</button>
+            <button class="nf-btn" onclick="filterNews('TECH',this)">TECH</button>
+            <button class="nf-btn" onclick="filterNews('WORLD',this)">WORLD</button>
+            <button class="nf-btn" onclick="filterNews('CONFLICT',this)">CONFLICT</button>
+          </div>
+          <button class="refresh-btn" onclick="loadNews()">↺ REFRESH</button>
+        </div>
+        <div id="news-content">
+          <div class="loading-state">
+            <div class="loading-ring"></div>
+            <div class="loading-txt">SCANNING FEEDS</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ EMAILS ══════════════════════════════════════════════════════ -->
+      <div id="panel-emails" class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <span style="font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--red)">INBOX</span>
+          <button class="refresh-btn" onclick="loadEmails()">↺ REFRESH</button>
+        </div>
+        <div id="email-content">
+          <div class="loading-state">
+            <div class="loading-ring"></div>
+            <div class="loading-txt">CONNECTING TO GMAIL</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ WHATSAPP ════════════════════════════════════════════════════ -->
+      <div id="panel-whatsapp" class="panel">
+        <div class="card">
+          <div id="wa-launch">
+            <div class="wa-icon">◎</div>
+            <div class="wa-title">WHATSAPP WEB</div>
+            <div class="wa-desc">
+              Opens WhatsApp Web in a dedicated secure window.<br>
+              Scan the QR code on first launch — your session is saved after that,
+              so subsequent launches connect instantly.
+            </div>
+            <button class="wa-btn" onclick="openWhatsapp()">LAUNCH WHATSAPP</button>
+            <div class="wa-note">● SESSION PERSISTED BETWEEN RESTARTS  ·  NO DATA LEAVES YOUR DEVICE</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══ CONFLICT ════════════════════════════════════════════════════ -->
+      <div id="panel-conflict" class="panel" id="conflict-wrap">
+        <div class="conflict-toolbar">
+          <span style="font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--red);margin-right:8px">MAP SOURCE</span>
+          <button class="map-src-btn on" onclick="setMap('https://liveuamap.com',this)">LIVE UA MAP</button>
+          <button class="map-src-btn" onclick="setMap('https://www.conflictly.app',this)">CONFLICTLY</button>
+          <button class="map-src-btn" onclick="setMap('https://acleddata.com/dashboard/',this)">ACLED</button>
+          <button class="map-src-btn" onclick="setMap('https://www.crisisgroup.org/crisiswatch',this)">CRISIS WATCH</button>
+        </div>
+        <iframe id="map-frame" src="https://liveuamap.com"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          loading="lazy"
+          title="Live Conflict Map">
+        </iframe>
+      </div>
+
+      <!-- ══ ABOUT ═══════════════════════════════════════════════════════ -->
+      <div id="panel-about" class="panel">
+        <div class="about-grid">
+          <div class="card about-hero">
+            <div class="about-zn">ZANDER</div>
+            <div class="about-fn">ZERO · AUTONOMOUS · NEURAL · DEFENSE · ENCRYPTION · RESOURCE</div>
+            <div class="about-tag">"Precision intelligence for the digital frontier."</div>
+          </div>
+          <div class="card" style="padding:22px">
+            <div class="card-hdr" style="padding:0 0 12px 0;border-bottom-color:rgba(100,0,0,.12)">
+              <span class="card-ttl">SYSTEM SPECIFICATIONS</span>
+            </div>
+            <br>
+            <div class="spec-row"><span class="spec-k">VERSION</span><span class="spec-v">2.0.0</span></div>
+            <div class="spec-row"><span class="spec-k">BUILD DATE</span><span class="spec-v">MAY 2026</span></div>
+            <div class="spec-row"><span class="spec-k">CREATED BY</span><span class="spec-v">EJLAL</span></div>
+            <div class="spec-row"><span class="spec-k">AI ENGINE</span><span class="spec-v">OPENAI GPT-4o</span></div>
+            <div class="spec-row"><span class="spec-k">VOICE</span><span class="spec-v">ARIA NEURAL (EN-US)</span></div>
+            <div class="spec-row"><span class="spec-k">MEMORY</span><span class="spec-v">PERSISTENT JSON</span></div>
+            <div class="spec-row"><span class="spec-k">PLATFORM</span><span class="spec-v">WINDOWS / PYQT6</span></div>
+            <div class="spec-row"><span class="spec-k">FEEDS</span><span class="spec-v">RSS OSINT + GMAIL IMAP</span></div>
+            <div class="spec-row"><span class="spec-k">STATUS</span><span class="spec-v" style="color:#22CC44">OPERATIONAL</span></div>
+          </div>
+          <div class="card" style="padding:22px">
+            <div class="card-hdr" style="padding:0 0 12px 0;border-bottom-color:rgba(100,0,0,.12)">
+              <span class="card-ttl">CAPABILITIES</span>
+            </div>
+            <br>
+            <div class="caps-grid">
+              <div class="cap-item">Voice Synthesis</div>
+              <div class="cap-item">OSINT News Feed</div>
+              <div class="cap-item">Gmail Live Inbox</div>
+              <div class="cap-item">WhatsApp Web</div>
+              <div class="cap-item">Conflict Tracking</div>
+              <div class="cap-item">Persistent Memory</div>
+              <div class="cap-item">GPT-4o Brain</div>
+              <div class="cap-item">Real-time Clock</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /body -->
+
+  <!-- Status bar -->
+  <div id="statusbar">● ZANDER ONLINE — ALL SYSTEMS NOMINAL</div>
+
+</div><!-- /shell -->
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+// State
+// ══════════════════════════════════════════════════════════════════════════════
+let bridge = null;
+let allArticles = [];
+let currentFilter = 'ALL';
+let chatCount = 0;
+let startTime = Date.now();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// QWebChannel init
+// ══════════════════════════════════════════════════════════════════════════════
+new QWebChannel(qt.webChannelTransport, function(channel) {
+  bridge = channel.objects.pybridge;
+  onBridgeReady();
+});
+
+function onBridgeReady() {
+  setStatus('● BRIDGE CONNECTED  —  LOADING INTELLIGENCE FEEDS');
+  loadNews();
+  loadEmails();
+  addChatBubble('zander', 'Systems initialized. I am ZANDER. What do you need?');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Clock
+// ══════════════════════════════════════════════════════════════════════════════
+const DAYS   = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+function tick() {
+  const n = new Date();
+  const h = String(n.getHours()).padStart(2,'0');
+  const m = String(n.getMinutes()).padStart(2,'0');
+  const s = String(n.getSeconds()).padStart(2,'0');
+  const ts = `${h}:${m}:${s}`;
+
+  document.getElementById('clk-time').textContent = ts;
+  document.getElementById('hero-time').textContent = ts;
+  document.getElementById('clk-date').textContent =
+    `${DAYS[n.getDay()]}  ${n.getDate()} ${MONTHS[n.getMonth()]} ${n.getFullYear()}`;
+
+  const hr = n.getHours();
+  const g = hr < 12 ? 'GOOD MORNING' : hr < 17 ? 'GOOD AFTERNOON' : 'GOOD EVENING';
+  document.getElementById('hero-greeting').textContent = `${g}, EJLAL`;
+
+  // Uptime
+  const sec = Math.floor((Date.now() - startTime) / 1000);
+  const up_m = Math.floor(sec / 60);
+  const up_s = sec % 60;
+  const upEl = document.getElementById('stat-uptime');
+  if (upEl) upEl.textContent = up_m > 0 ? `${up_m}m` : `${up_s}s`;
+}
+setInterval(tick, 1000);
+tick();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Navigation
+// ══════════════════════════════════════════════════════════════════════════════
+function nav(panelId, el) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  if (el) el.classList.add('active');
+  const panel = document.getElementById('panel-' + panelId);
+  if (panel) panel.classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Status bar
+// ══════════════════════════════════════════════════════════════════════════════
+function setStatus(text) {
+  document.getElementById('statusbar').textContent = text;
+}
+
+// Called by Python via runJavaScript
+function zanderStatusUpdate(msg) { setStatus(msg); }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ZANDER Chat
+// ══════════════════════════════════════════════════════════════════════════════
+function sendChat() {
+  if (!bridge) { addChatBubble('zander','Bridge not ready yet. Please wait a moment.'); return; }
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  addChatBubble('user', msg);
+  chatCount++;
+  const stat = document.getElementById('stat-chats');
+  if (stat) stat.textContent = chatCount;
+
+  // Show typing indicator
+  const tid = addTypingIndicator();
+  document.getElementById('chat-send').disabled = true;
+  setStatus('● ZANDER PROCESSING');
+  setWaveActive(true, 'PROC');
+
+  bridge.ask_zander(msg);
+
+  // Safety timeout: remove typing indicator if no response in 30s
+  setTimeout(() => {
+    const el = document.getElementById('typing-' + tid);
+    if (el) el.remove();
+    document.getElementById('chat-send').disabled = false;
+  }, 30000);
+}
+
+// Called by Python when AI response is ready
+function zanderAIResponse(response) {
+  // Remove typing indicator
+  const ti = document.querySelector('[id^="typing-"]');
+  if (ti) ti.remove();
+  document.getElementById('chat-send').disabled = false;
+
+  addChatBubble('zander', response);
+  setStatus('● ZANDER ONLINE — SYSTEMS NOMINAL');
+  setWaveActive(false, 'IDLE');
+}
+
+document.getElementById('chat-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+
+function addChatBubble(who, text) {
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'bubble ' + who;
+  div.innerHTML = `<div class="bubble-sender">${who === 'user' ? 'YOU' : 'ZANDER'}</div>${escapeHtml(text)}`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+let _typingId = 0;
+function addTypingIndicator() {
+  const id = ++_typingId;
+  const msgs = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'bubble zander';
+  div.id = 'typing-' + id;
+  div.innerHTML = `
+    <div class="bubble-sender">ZANDER</div>
+    <div class="typing-indicator">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return id;
+}
+
+function clearChat() {
+  document.getElementById('chat-messages').innerHTML = '';
+  if (bridge) bridge.clear_memory();
+  addChatBubble('zander', 'Memory cleared. New session started.');
+  chatCount = 0;
+  const stat = document.getElementById('stat-chats');
+  if (stat) stat.textContent = 0;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Waveform
+// ══════════════════════════════════════════════════════════════════════════════
+const wCanvas = document.getElementById('wave-canvas');
+const wCtx = wCanvas ? wCanvas.getContext('2d') : null;
+const N_BARS = 30;
+const wPhases = Array.from({length: N_BARS}, (_,i) => i * 0.41);
+let wT = 0;
+let wActive = false;
+
+function setWaveActive(active, label) {
+  wActive = active;
+  const lbl = document.getElementById('wave-status');
+  if (lbl) {
+    lbl.textContent = label;
+    lbl.style.color = active ? '#AA0000' : '#1E0000';
+  }
+}
+
+function drawWave() {
+  if (!wCtx || !wCanvas) { requestAnimationFrame(drawWave); return; }
+
+  // Resize canvas to actual CSS size
+  const rect = wCanvas.getBoundingClientRect();
+  if (wCanvas.width !== rect.width) wCanvas.width = rect.width;
+  wCanvas.height = 44;
+
+  wCtx.clearRect(0, 0, wCanvas.width, wCanvas.height);
+  const w = wCanvas.width, h = wCanvas.height;
+  const bw = Math.max(2, Math.floor(w / (N_BARS * 2.2)));
+  const gap = (w - N_BARS * bw) / (N_BARS + 1);
+
+  for (let i = 0; i < N_BARS; i++) {
+    const ph = wPhases[i];
+    let bh;
+    if (wActive) {
+      const amp = Math.sin(wT*2.1+ph)*0.4 + Math.sin(wT*3.7+ph*1.3)*0.3 + Math.sin(wT*1.3+ph*0.7)*0.3;
+      bh = Math.max(3, Math.min(h*0.16 + Math.abs(amp)*h*0.82, h-2));
+    } else {
+      bh = Math.max(2, 3 + (0.28 + 0.13*Math.sin(wT+ph)) * 10);
+    }
+    const x = gap + i*(bw+gap);
+    const y = (h-bh)/2;
+    const intensity = bh/h;
+    const r = Math.floor(55 + intensity * 180);
+    wCtx.fillStyle = `rgb(${r},0,0)`;
+    wCtx.fillRect(x, y, bw, bh);
+  }
+  wT += wActive ? 0.10 : 0.026;
+  requestAnimationFrame(drawWave);
+}
+drawWave();
+
+// ══════════════════════════════════════════════════════════════════════════════
+// News / OSINT
+// ══════════════════════════════════════════════════════════════════════════════
+function loadNews() {
+  if (!bridge) return;
+  document.getElementById('news-content').innerHTML =
+    `<div class="loading-state"><div class="loading-ring"></div><div class="loading-txt">SCANNING FEEDS</div></div>`;
+  document.getElementById('home-news-prev').innerHTML =
+    `<div class="loading-state" style="padding:30px"><div class="loading-ring"></div><div class="loading-txt">FETCHING</div></div>`;
+  bridge.fetch_news();
+}
+
+// Called by Python
+function zanderNewsData(data) {
+  if (data.error) {
+    document.getElementById('news-content').innerHTML =
+      `<div class="error-state"><div class="error-ttl">FEED ERROR</div><div class="error-msg">${escapeHtml(data.error)}</div></div>`;
+    return;
+  }
+  allArticles = data.articles || [];
+
+  // Update badges
+  const nb = document.getElementById('news-badge');
+  const hnb = document.getElementById('home-news-badge');
+  if (nb)  nb.textContent  = allArticles.length;
+  if (hnb) hnb.textContent = allArticles.length + ' NEW';
+
+  const st = document.getElementById('stat-news');
+  if (st) st.textContent = allArticles.length;
+
+  renderNews(currentFilter);
+  renderNewsPreview();
+}
+
+function filterNews(cat, btn) {
+  currentFilter = cat;
+  document.querySelectorAll('.nf-btn').forEach(b => b.classList.remove('on'));
+  if (btn) btn.classList.add('on');
+  renderNews(cat);
+}
+
+function renderNews(filter) {
+  const articles = filter === 'ALL' ? allArticles
+    : allArticles.filter(a => a.category === filter);
+
+  if (!articles.length) {
+    document.getElementById('news-content').innerHTML =
+      `<div class="loading-state"><div class="loading-txt">NO ARTICLES FOR THIS FILTER</div></div>`;
+    return;
+  }
+
+  let html = '<div class="news-grid">';
+  articles.forEach(a => {
+    html += `
+      <div class="card news-card" onclick="window.open('${escapeHtml(a.link)}','_blank')">
+        <div class="nc-top">
+          <span class="nc-src">${escapeHtml(a.source.toUpperCase().slice(0,28))}</span>
+          <span class="nc-cat">${escapeHtml(a.category)}</span>
+        </div>
+        <div class="nc-title">${escapeHtml(a.title)}</div>
+        <div class="nc-summary">${escapeHtml(a.summary)}</div>
+        <div class="nc-time">${escapeHtml(a.published || '')}</div>
+      </div>`;
+  });
+  html += '</div>';
+  document.getElementById('news-content').innerHTML = html;
+}
+
+function renderNewsPreview() {
+  const top = allArticles.slice(0, 4);
+  if (!top.length) return;
+  let html = top.map(a =>
+    `<div class="prev-item">
+      <div class="prev-title">${escapeHtml(a.title)}</div>
+      <div class="prev-meta">${escapeHtml(a.source.toUpperCase())} · ${escapeHtml(a.category)}</div>
+    </div>`
+  ).join('');
+  document.getElementById('home-news-prev').innerHTML = html;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Email
+// ══════════════════════════════════════════════════════════════════════════════
+function loadEmails() {
+  if (!bridge) return;
+  document.getElementById('email-content').innerHTML =
+    `<div class="loading-state"><div class="loading-ring"></div><div class="loading-txt">CONNECTING TO GMAIL</div></div>`;
+  bridge.fetch_emails();
+}
+
+// Called by Python
+function zanderEmailData(data) {
+  if (data.error) {
+    document.getElementById('email-content').innerHTML =
+      `<div class="error-state">
+        <div class="error-ttl">EMAIL NOT CONNECTED</div>
+        <div class="error-msg">${escapeHtml(data.error)}</div>
+      </div>`;
+    document.getElementById('home-email-badge').textContent = 'NOT CONNECTED';
+    document.getElementById('home-email-prev').innerHTML =
+      `<div class="prev-item"><div class="prev-title" style="color:#333">Add credentials to .env file</div><div class="prev-meta">GMAIL_ADDRESS + GMAIL_APP_PASSWORD</div></div>`;
+    return;
+  }
+
+  const emails = data.emails || [];
+  const unread = emails.filter(e => e.unread).length;
+
+  // Update badges & stats
+  const eb  = document.getElementById('email-badge');
+  const heb = document.getElementById('home-email-badge');
+  const se  = document.getElementById('stat-emails');
+  if (eb)  eb.textContent  = unread;
+  if (heb) heb.textContent = unread + ' UNREAD';
+  if (se)  se.textContent  = unread;
+
+  // Render email list
+  if (!emails.length) {
+    document.getElementById('email-content').innerHTML =
+      `<div class="loading-state"><div class="loading-txt">INBOX EMPTY</div></div>`;
+    return;
+  }
+
+  const initials = (from) => {
+    const m = from.match(/([A-Za-z])[A-Za-z]*\s*([A-Za-z]?)/);
+    return m ? (m[1] + (m[2] || '')).toUpperCase() : '??';
+  };
+
+  let html = '<div class="email-list">';
+  emails.forEach(e => {
+    html += `
+      <div class="card email-item ${e.unread ? 'unread' : ''}">
+        <div class="avatar">${escapeHtml(initials(e.from))}</div>
+        <div class="email-body">
+          <div class="email-from">${escapeHtml(e.from.replace(/<.*>/, '').trim())}</div>
+          <div class="email-subject">${escapeHtml(e.subject)}</div>
+          <div class="email-preview">${escapeHtml(e.preview)}</div>
+        </div>
+        <div class="email-meta">
+          <div class="email-time">${escapeHtml(e.date.slice(0,16))}</div>
+          ${e.unread ? '<div class="unread-dot"></div>' : ''}
+        </div>
+      </div>`;
+  });
+  html += '</div>';
+  document.getElementById('email-content').innerHTML = html;
+
+  // Home preview
+  const top = emails.slice(0, 4);
+  document.getElementById('home-email-prev').innerHTML = top.map(e =>
+    `<div class="prev-item">
+      <div class="prev-title">${escapeHtml(e.subject)}</div>
+      <div class="prev-meta">${escapeHtml(e.from.replace(/<.*>/, '').trim().slice(0,30))}</div>
+    </div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// WhatsApp
+// ══════════════════════════════════════════════════════════════════════════════
+function openWhatsapp() {
+  if (!bridge) return;
+  bridge.open_whatsapp();
+  setStatus('● LAUNCHING WHATSAPP WEB WINDOW');
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Conflict Map
+// ══════════════════════════════════════════════════════════════════════════════
+function setMap(url, btn) {
+  document.querySelectorAll('.map-src-btn').forEach(b => b.classList.remove('on'));
+  if (btn) btn.classList.add('on');
+  document.getElementById('map-frame').src = url;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Utilities
+// ══════════════════════════════════════════════════════════════════════════════
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#039;');
+}
+</script>
+</body>
+</html>

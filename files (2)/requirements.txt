@@ -1,0 +1,7 @@
+# ZANDER dependencies
+# Install with:  pip install -r requirements.txt
+
+anthropic>=0.30          # Claude API client
+edge-tts>=7.0            # Microsoft Neural TTS — Aria voice (free, no key needed)
+pygame>=2.5              # Audio playback
+PyQt6>=6.6               # Desktop UI framework
